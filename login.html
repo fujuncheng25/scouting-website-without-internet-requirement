@@ -65,10 +65,21 @@
 <script src="js/api.js"></script>
 <script src="js/sync.js"></script>
 <script>
+  // Validate that a redirect target is a safe relative URL on this origin
+  function safeRedirect(next) {
+    const fallback = 'index.html';
+    if (!next) return fallback;
+    // Only allow relative paths starting with a letter/number or slash (no protocol or //host)
+    if (/^[a-zA-Z0-9/_.-]/.test(next) && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(next) && !next.startsWith('//')) {
+      return next;
+    }
+    return fallback;
+  }
+
   // If already logged in, redirect
   if (Auth.isLoggedIn()) {
     const params = new URLSearchParams(location.search);
-    location.href = params.get('next') || 'index.html';
+    location.href = safeRedirect(params.get('next'));
   }
 
   function switchTab(tab) {
@@ -86,7 +97,7 @@
       await Auth.login(username, password);
       showToast('Signed in as ' + username, 'success');
       const params = new URLSearchParams(location.search);
-      setTimeout(() => { location.href = params.get('next') || 'index.html'; }, 800);
+      setTimeout(() => { location.href = safeRedirect(params.get('next')); }, 800);
     } catch (e) {
       showToast(e.message, 'error');
     }

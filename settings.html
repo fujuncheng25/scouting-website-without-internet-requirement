@@ -103,26 +103,36 @@ async function testConnection() {
   }
 }
 
+/* ---- HTML escape helper ---- */
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /* ---- Account ---- */
 function renderAccount() {
   const container = document.getElementById('accountInfo');
   const user = Auth.getUser();
   if (user && Auth.isLoggedIn()) {
-    container.innerHTML = `
-      <div class="flex-row mb-2">
-        <div>
-          <strong>${user.username}</strong><br/>
-          <span class="text-muted" style="font-size:.82rem;">Role: ${user.role || 'user'}</span>
-        </div>
-        <span class="spacer"></span>
-        <button class="btn btn-flat btn-sm" onclick="doLogout()">Sign Out</button>
-      </div>
-    `;
+    const safeUsername = escapeHTML(user.username || '');
+    const safeRole     = escapeHTML(user.role || 'user');
+    container.innerHTML =
+      '<div class="flex-row mb-2">' +
+        '<div>' +
+          '<strong>' + safeUsername + '</strong><br/>' +
+          '<span class="text-muted" style="font-size:.82rem;">Role: ' + safeRole + '</span>' +
+        '</div>' +
+        '<span class="spacer"></span>' +
+        '<button class="btn btn-flat btn-sm" onclick="doLogout()">Sign Out</button>' +
+      '</div>';
   } else {
-    container.innerHTML = `
-      <p class="text-muted mb-2">Not signed in. Sign in to enable server sync.</p>
-      <a href="login.html" class="btn btn-primary btn-sm">Sign In</a>
-    `;
+    container.innerHTML =
+      '<p class="text-muted mb-2">Not signed in. Sign in to enable server sync.</p>' +
+      '<a href="login.html" class="btn btn-primary btn-sm">Sign In</a>';
   }
 }
 

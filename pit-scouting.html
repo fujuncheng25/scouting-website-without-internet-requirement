@@ -148,30 +148,45 @@ async function loadEvents() {
   }
 }
 
+/* ---- HTML escape helper ---- */
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function onEventChange() {
   const eventId = document.getElementById('eventSelect').value;
   const wrap    = document.getElementById('teamNumberWrap');
   const ev      = events.find(e => e.id === eventId);
 
-  // Pre-fill team from URL if present
-  const urlTeam = new URLSearchParams(location.search).get('teamNumber');
+  // Only accept a numeric team number from URL to prevent injection
+  const rawTeam = new URLSearchParams(location.search).get('teamNumber');
+  const urlTeam = /^\d+$/.test(rawTeam || '') ? rawTeam : '';
 
   if (ev && ev.sourceType === 'CUSTOM') {
-    wrap.innerHTML = '<input id="teamNumber" type="number" class="form-control" placeholder="Enter team number" min="1" value="' + (urlTeam || '') + '" required />';
+    wrap.innerHTML = '<input id="teamNumber" type="number" class="form-control" placeholder="Enter team number" min="1" value="' + escapeHTML(urlTeam) + '" required />';
     return;
   }
 
   if (eventId) {
     teams = await API.getEventTeams(eventId).catch(() => []);
     if (teams.length) {
+      const options = teams.map(t => {
+        const num  = parseInt(t.teamNumber, 10);
+        const name = t.team && t.team.name ? ' — ' + escapeHTML(t.team.name) : '';
+        const sel  = (urlTeam && String(num) === urlTeam) ? ' selected' : '';
+        return '<option value="' + num + '"' + sel + '>Team ' + num + name + '</option>';
+      }).join('');
       wrap.innerHTML = '<select id="teamNumber" class="form-control" required>' +
-        '<option value="">Select team</option>' +
-        teams.map(t => `<option value="${t.teamNumber}" ${urlTeam == t.teamNumber ? 'selected' : ''}>Team ${t.teamNumber}${t.team?.name ? ' — ' + t.team.name : ''}</option>`).join('') +
-        '</select>';
+        '<option value="">Select team</option>' + options + '</select>';
       return;
     }
   }
-  wrap.innerHTML = '<input id="teamNumber" type="number" class="form-control" placeholder="Enter team number" min="1" value="' + (urlTeam || '') + '" required />';
+  wrap.innerHTML = '<input id="teamNumber" type="number" class="form-control" placeholder="Enter team number" min="1" value="' + escapeHTML(urlTeam) + '" required />';
 }
 
 /* ---- Photos ---- */
