@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 Scouting App</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="index.html">⚙️ Scout 2026</a>
+  <div class="navbar-links">
+    <span id="onlineStatus" class="status-badge status-offline">Offline</span>
+    <a href="settings.html">Settings</a>
+    <a href="login.html" id="authLink">Login</a>
+  </div>
+</nav>
+
+<div class="page">
+  <div class="page-header mt-3">
+    <h1>2026 Scouting App</h1>
+    <p class="text-muted mt-1">Works offline — sync when connected</p>
+    <div class="accent-line"></div>
+  </div>
+
+  <!-- Quick stats -->
+  <div class="stat-grid mb-2" id="statsGrid" style="display:none;">
+    <div class="stat-card">
+      <div class="stat-value" id="statPending">0</div>
+      <div class="stat-label">Pending Sync</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statSynced">0</div>
+      <div class="stat-label">Synced Records</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statPit">0</div>
+      <div class="stat-label">Pit Records</div>
+    </div>
+  </div>
+
+  <div class="grid-2 mb-2">
+    <a class="nav-card" href="scouting.html">
+      <div class="nav-icon">🤖</div>
+      <div class="nav-title">Match Scouting</div>
+      <div class="nav-desc">Record match performance (autonomous, teleop, end game)</div>
+    </a>
+    <a class="nav-card" href="pit-scouting.html">
+      <div class="nav-icon">🔧</div>
+      <div class="nav-title">Pit Scouting</div>
+      <div class="nav-desc">Record robot specs, capabilities &amp; photos in the pits</div>
+    </a>
+    <a class="nav-card" href="dashboard.html">
+      <div class="nav-icon">📊</div>
+      <div class="nav-title">Dashboard</div>
+      <div class="nav-desc">View all local records and upload to server</div>
+    </a>
+    <a class="nav-card" href="settings.html">
+      <div class="nav-icon">⚙️</div>
+      <div class="nav-title">Settings</div>
+      <div class="nav-desc">Configure server URL and user preferences</div>
+    </a>
+  </div>
+
+  <!-- Welcome / Login prompt -->
+  <div id="loginPrompt" class="card hidden text-center" style="padding: 1.5rem;">
+    <p class="text-muted mb-2">Sign in to enable server sync</p>
+    <a href="login.html" class="btn btn-primary">Sign In</a>
+  </div>
+
+  <div id="userInfo" class="card hidden" style="padding: 1rem;">
+    <div class="flex-row">
+      <span id="greetUser" style="font-weight:600;"></span>
+      <span class="spacer"></span>
+      <button class="btn btn-flat btn-sm" onclick="doLogout()">Sign Out</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="js/db.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sync.js"></script>
+<script>
+  initOnlineIndicator(document.getElementById('onlineStatus'));
+  SyncManager.start();
+
+  async function loadStats() {
+    const [matchAll, pitAll] = await Promise.all([
+      MatchRecords.getAll(),
+      PitRecords.getAll(),
+    ]);
+    const pending = matchAll.filter(r => r.status === 'pending').length;
+    const synced  = matchAll.filter(r => r.status === 'synced').length;
+    document.getElementById('statPending').textContent = pending;
+    document.getElementById('statSynced').textContent  = synced;
+    document.getElementById('statPit').textContent     = pitAll.length;
+    document.getElementById('statsGrid').style.display = '';
+  }
+
+  function updateAuthUI() {
+    const user = Auth.getUser();
+    const loggedIn = Auth.isLoggedIn();
+    const authLink = document.getElementById('authLink');
+    if (loggedIn && user) {
+      authLink.style.display = 'none';
+      document.getElementById('loginPrompt').classList.add('hidden');
+      document.getElementById('userInfo').classList.remove('hidden');
+      document.getElementById('greetUser').textContent = 'Welcome, ' + user.username;
+    } else {
+      authLink.style.display = '';
+      document.getElementById('loginPrompt').classList.remove('hidden');
+      document.getElementById('userInfo').classList.add('hidden');
+    }
+  }
+
+  function doLogout() {
+    Auth.logout();
+    updateAuthUI();
+    showToast('Signed out', 'default');
+  }
+
+  updateAuthUI();
+  loadStats();
+</script>
+</body>
+</html>

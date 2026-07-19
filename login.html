@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — 2026 Scouting</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<div class="login-wrapper">
+  <div class="login-box">
+    <h1>⚙️ Scout 2026</h1>
+
+    <!-- Tabs -->
+    <div class="tabs mb-2">
+      <div class="tab active" id="tabLogin" onclick="switchTab('login')">Sign In</div>
+      <div class="tab" id="tabRegister" onclick="switchTab('register')">Register</div>
+    </div>
+
+    <!-- Login form -->
+    <div id="loginForm">
+      <div class="form-group">
+        <label for="loginUser">Username</label>
+        <input id="loginUser" class="form-control" type="text" autocomplete="username" placeholder="Enter your username" />
+      </div>
+      <div class="form-group">
+        <label for="loginPass">Password</label>
+        <input id="loginPass" class="form-control" type="password" autocomplete="current-password" placeholder="Enter your password" />
+      </div>
+      <button class="btn btn-primary btn-block" onclick="doLogin()">Sign In</button>
+      <p class="text-muted text-center mt-2" style="font-size:.8rem;">
+        No server? You can still scout offline — records save locally.
+      </p>
+    </div>
+
+    <!-- Register form -->
+    <div id="registerForm" class="hidden">
+      <div class="form-group">
+        <label for="regUser">Username</label>
+        <input id="regUser" class="form-control" type="text" autocomplete="username" placeholder="Choose a username" />
+      </div>
+      <div class="form-group">
+        <label for="regPass">Password</label>
+        <input id="regPass" class="form-control" type="password" autocomplete="new-password" placeholder="Choose a password" />
+      </div>
+      <div class="form-group">
+        <label for="regPass2">Confirm Password</label>
+        <input id="regPass2" class="form-control" type="password" autocomplete="new-password" placeholder="Confirm password" />
+      </div>
+      <button class="btn btn-primary btn-block" onclick="doRegister()">Create Account</button>
+    </div>
+
+    <hr class="divider" />
+    <div class="text-center">
+      <a href="index.html" class="text-muted" style="font-size:.85rem;">← Back to Home (use offline)</a>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="js/db.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sync.js"></script>
+<script>
+  // If already logged in, redirect
+  if (Auth.isLoggedIn()) {
+    const params = new URLSearchParams(location.search);
+    location.href = params.get('next') || 'index.html';
+  }
+
+  function switchTab(tab) {
+    document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+    document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+    document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+    document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+  }
+
+  async function doLogin() {
+    const username = document.getElementById('loginUser').value.trim();
+    const password = document.getElementById('loginPass').value;
+    if (!username || !password) { showToast('Please fill in all fields', 'error'); return; }
+    try {
+      await Auth.login(username, password);
+      showToast('Signed in as ' + username, 'success');
+      const params = new URLSearchParams(location.search);
+      setTimeout(() => { location.href = params.get('next') || 'index.html'; }, 800);
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  }
+
+  async function doRegister() {
+    const username = document.getElementById('regUser').value.trim();
+    const password = document.getElementById('regPass').value;
+    const confirm  = document.getElementById('regPass2').value;
+    if (!username || !password) { showToast('Please fill in all fields', 'error'); return; }
+    if (password !== confirm)   { showToast('Passwords do not match', 'error'); return; }
+    if (!navigator.onLine)      { showToast('Registration requires internet', 'error'); return; }
+    try {
+      await Auth.register(username, password);
+      showToast('Account created! Please sign in.', 'success');
+      switchTab('login');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  }
+
+  // Allow Enter key
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const active = document.getElementById('loginForm').classList.contains('hidden');
+      active ? doRegister() : doLogin();
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — 2026 Scouting</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .match-detail { font-size: .8rem; color: var(--text-muted); }
+    .filter-row   { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-bottom: .75rem; }
+    .filter-row select, .filter-row input { padding: .35rem .6rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: .85rem; background: var(--surface); color: var(--text); }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th, td { padding: .5rem .75rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: var(--bg); font-weight: 700; }
+    tr:hover td { background: var(--bg); }
+    .sync-progress { background: var(--bg); border-radius: var(--radius); padding: .75rem 1rem; margin-bottom: 1rem; display: none; }
+    .sync-progress.active { display: block; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="index.html">⚙️ Scout 2026</a>
+  <div class="navbar-links">
+    <span id="onlineStatus" class="status-badge status-offline">Offline</span>
+    <a href="scouting.html">Scout</a>
+    <a href="pit-scouting.html">Pit</a>
+  </div>
+</nav>
+
+<div class="page-wide">
+  <div class="page-header">
+    <h1>Dashboard</h1>
+    <div class="accent-line"></div>
+  </div>
+
+  <!-- Stats row -->
+  <div class="stat-grid mb-2">
+    <div class="stat-card">
+      <div class="stat-value" id="statTotal">0</div>
+      <div class="stat-label">Match Records</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statPending" style="color: var(--yellow);">0</div>
+      <div class="stat-label">Pending Sync</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statSynced" style="color: var(--green);">0</div>
+      <div class="stat-label">Synced</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statPit">0</div>
+      <div class="stat-label">Pit Records</div>
+    </div>
+  </div>
+
+  <!-- Sync controls -->
+  <div class="card mb-2">
+    <div class="flex-row wrap">
+      <div>
+        <strong>Sync to Server</strong>
+        <p class="text-muted" style="font-size:.82rem;">Push all pending records when online</p>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn btn-primary" onclick="triggerSync()" id="syncBtn">⬆️ Sync Now</button>
+      <button class="btn btn-flat" onclick="exportJSON()">📥 Export JSON</button>
+    </div>
+    <div class="sync-progress" id="syncProgress">
+      <span id="syncMsg">Syncing…</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" id="tabMatch" onclick="switchTab('match')">Match Records</div>
+    <div class="tab" id="tabPit" onclick="switchTab('pit')">Pit Records</div>
+  </div>
+
+  <!-- Match records -->
+  <div id="panelMatch">
+    <div class="filter-row">
+      <input type="text" id="filterTeam"   placeholder="Filter by team #" oninput="renderMatchTable()" />
+      <select id="filterStatus" onchange="renderMatchTable()">
+        <option value="">All statuses</option>
+        <option value="pending">Pending</option>
+        <option value="synced">Synced</option>
+        <option value="failed">Failed</option>
+      </select>
+      <select id="filterAlliance" onchange="renderMatchTable()">
+        <option value="">All alliances</option>
+        <option value="Red">Red</option>
+        <option value="Blue">Blue</option>
+      </select>
+      <button class="btn btn-danger btn-sm" onclick="confirmDeleteAll('match')">🗑 Delete All Local</button>
+    </div>
+
+    <div class="card" style="padding:0;">
+      <div class="table-scroll">
+        <table id="matchTable">
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>Match</th>
+              <th>Type</th>
+              <th>Alliance</th>
+              <th>Auto Shots</th>
+              <th>Teleop Shots</th>
+              <th>Tower</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="matchBody"></tbody>
+        </table>
+      </div>
+      <div id="matchEmpty" class="empty-state hidden">
+        <div class="empty-icon">📋</div>
+        <p>No match records yet</p>
+        <a href="scouting.html" class="btn btn-primary mt-2">Start Scouting</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pit records -->
+  <div id="panelPit" class="hidden">
+    <div class="filter-row">
+      <input type="text" id="filterPitTeam"   placeholder="Filter by team #" oninput="renderPitTable()" />
+      <select id="filterPitStatus" onchange="renderPitTable()">
+        <option value="">All statuses</option>
+        <option value="pending">Pending</option>
+        <option value="synced">Synced</option>
+        <option value="failed">Failed</option>
+      </select>
+      <button class="btn btn-danger btn-sm" onclick="confirmDeleteAll('pit')">🗑 Delete All Local</button>
+    </div>
+
+    <div class="card" style="padding:0;">
+      <div class="table-scroll">
+        <table id="pitTable">
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>Event</th>
+              <th>Chassis</th>
+              <th>Auto Type</th>
+              <th>Tower Cap</th>
+              <th>Photos</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="pitBody"></tbody>
+        </table>
+      </div>
+      <div id="pitEmpty" class="empty-state hidden">
+        <div class="empty-icon">🔧</div>
+        <p>No pit records yet</p>
+        <a href="pit-scouting.html" class="btn btn-primary mt-2">Start Pit Scouting</a>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end page-wide -->
+
+<!-- Detail Modal -->
+<div id="modalOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;overflow-y:auto;padding:2rem 1rem;">
+  <div style="max-width:680px;margin:0 auto;background:var(--surface);border-radius:12px;padding:1.5rem;position:relative;">
+    <button onclick="closeModal()" style="position:absolute;top:1rem;right:1rem;background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--text-muted);">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="js/db.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sync.js"></script>
+<script>
+let allMatchRecords = [];
+let allPitRecords   = [];
+let currentTab = 'match';
+
+initOnlineIndicator(document.getElementById('onlineStatus'));
+
+/* ---- Tab switching ---- */
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tabMatch').classList.toggle('active', tab === 'match');
+  document.getElementById('tabPit').classList.toggle('active', tab === 'pit');
+  document.getElementById('panelMatch').classList.toggle('hidden', tab !== 'match');
+  document.getElementById('panelPit').classList.toggle('hidden', tab !== 'pit');
+}
+
+/* ---- Load data ---- */
+async function loadAll() {
+  [allMatchRecords, allPitRecords] = await Promise.all([
+    MatchRecords.getAll(),
+    PitRecords.getAll(),
+  ]);
+  // Sort newest first
+  allMatchRecords.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  allPitRecords.sort((a, b)   => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+  updateStats();
+  renderMatchTable();
+  renderPitTable();
+}
+
+function updateStats() {
+  document.getElementById('statTotal').textContent   = allMatchRecords.length;
+  document.getElementById('statPending').textContent = allMatchRecords.filter(r => r.status === 'pending').length + allPitRecords.filter(r => r.status === 'pending').length;
+  document.getElementById('statSynced').textContent  = allMatchRecords.filter(r => r.status === 'synced').length;
+  document.getElementById('statPit').textContent     = allPitRecords.length;
+}
+
+/* ---- Match table ---- */
+function renderMatchTable() {
+  const filterTeam     = (document.getElementById('filterTeam').value || '').trim();
+  const filterStatus   = document.getElementById('filterStatus').value;
+  const filterAlliance = document.getElementById('filterAlliance').value;
+
+  let records = allMatchRecords.filter(r => {
+    if (filterTeam   && !String(r.teamNumber).includes(filterTeam)) return false;
+    if (filterStatus && r.status !== filterStatus)                   return false;
+    if (filterAlliance && r.alliance !== filterAlliance)             return false;
+    return true;
+  });
+
+  const tbody = document.getElementById('matchBody');
+  tbody.innerHTML = '';
+
+  if (!records.length) {
+    document.getElementById('matchEmpty').classList.remove('hidden');
+    document.getElementById('matchTable').style.display = 'none';
+    return;
+  }
+  document.getElementById('matchEmpty').classList.add('hidden');
+  document.getElementById('matchTable').style.display = '';
+
+  records.forEach(r => {
+    const tr = document.createElement('tr');
+    const date = r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '—';
+    const autoShots  = r.autonomous?.shotsTaken ?? '—';
+    const teleopShots = r.teleop?.shotsTaken ?? '—';
+    const tower = r.endAndAfterGame?.towerStatus || 'None';
+    tr.innerHTML = `
+      <td><strong>Team ${r.teamNumber}</strong></td>
+      <td>#${r.matchNumber}</td>
+      <td>${r.matchType || '—'}</td>
+      <td><span class="badge badge-${(r.alliance||'').toLowerCase()}">${r.alliance || '—'}</span></td>
+      <td>${autoShots}</td>
+      <td>${teleopShots}</td>
+      <td>${tower}</td>
+      <td><span class="badge badge-${r.status}">${r.status}</span></td>
+      <td>${date}</td>
+      <td>
+        <button class="btn btn-flat btn-sm" onclick="viewMatchDetail('${r.localId}')">👁</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMatch('${r.localId}')">🗑</button>
+        ${r.status !== 'synced' ? `<button class="btn btn-primary btn-sm" onclick="retrySingle('${r.localId}')">⬆️</button>` : ''}
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* ---- Pit table ---- */
+function renderPitTable() {
+  const filterTeam   = (document.getElementById('filterPitTeam').value || '').trim();
+  const filterStatus = document.getElementById('filterPitStatus').value;
+
+  let records = allPitRecords.filter(r => {
+    if (filterTeam   && !String(r.teamNumber).includes(filterTeam)) return false;
+    if (filterStatus && r.status !== filterStatus)                   return false;
+    return true;
+  });
+
+  const tbody = document.getElementById('pitBody');
+  tbody.innerHTML = '';
+
+  if (!records.length) {
+    document.getElementById('pitEmpty').classList.remove('hidden');
+    document.getElementById('pitTable').style.display = 'none';
+    return;
+  }
+  document.getElementById('pitEmpty').classList.add('hidden');
+  document.getElementById('pitTable').style.display = '';
+
+  records.forEach(r => {
+    const date = r.createdAt ? new Date(r.createdAt).toLocaleDateString() : '—';
+    const caps = r.capabilities || {};
+    const towers = [caps.towerL1 && 'L1', caps.towerL2 && 'L2', caps.towerL3 && 'L3'].filter(Boolean).join(', ') || 'None';
+    const photoCount = (r.photos || []).length;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>Team ${r.teamNumber}</strong></td>
+      <td>${r.eventId ? r.eventId.substring(0,8) + '…' : '—'}</td>
+      <td>${r.chassisType || '—'}</td>
+      <td>${r.autoType || '—'}</td>
+      <td>${towers}</td>
+      <td>${photoCount} photo${photoCount !== 1 ? 's' : ''}</td>
+      <td><span class="badge badge-${r.status}">${r.status}</span></td>
+      <td>${date}</td>
+      <td>
+        <button class="btn btn-flat btn-sm" onclick="viewPitDetail('${r.localId}')">👁</button>
+        <button class="btn btn-danger btn-sm" onclick="deletePit('${r.localId}')">🗑</button>
+        ${r.status !== 'synced' ? `<button class="btn btn-primary btn-sm" onclick="retryPitSingle('${r.localId}')">⬆️</button>` : ''}
+      </td>`;
+    document.getElementById('pitBody').appendChild(tr);
+  });
+}
+
+/* ---- Detail modal ---- */
+async function viewMatchDetail(localId) {
+  const r = await MatchRecords.get(localId);
+  if (!r) return;
+  const auto  = r.autonomous || {};
+  const tel   = r.teleop || {};
+  const end   = r.endAndAfterGame || {};
+  document.getElementById('modalContent').innerHTML = `
+    <h2 style="margin-bottom:1rem;">Team ${r.teamNumber} — Match #${r.matchNumber}</h2>
+    <div class="grid-2">
+      <div><strong>Match Type:</strong> ${r.matchType}</div>
+      <div><strong>Alliance:</strong> <span class="badge badge-${(r.alliance||'').toLowerCase()}">${r.alliance}</span></div>
+      <div><strong>Event ID:</strong> ${r.scoutEventId || '—'}</div>
+      <div><strong>Status:</strong> <span class="badge badge-${r.status}">${r.status}</span></div>
+    </div>
+    <hr class="divider" />
+    <h3>Autonomous</h3>
+    <div class="grid-2 mt-1">
+      <div>Shooter Type: ${auto.shooterType || '—'}</div>
+      <div>Shots Taken: ${auto.shotsTaken ?? '—'}</div>
+      <div>Fuel Count: ${auto.fuelCount ?? '—'}</div>
+      <div>Left Starting Zone: ${auto.leftStartingZone ? '✓' : '✗'}</div>
+      <div>Tower Success: ${auto.isTowerSuccess ? '✓' : '✗'}</div>
+    </div>
+    <hr class="divider" />
+    <h3>Teleop</h3>
+    <div class="grid-2 mt-1">
+      <div>Fuel Count: ${tel.fuelCount ?? '—'}</div>
+      <div>Human Fuel Count: ${tel.humanFuelCount ?? '—'}</div>
+      <div>Shots Taken: ${tel.shotsTaken ?? '—'}</div>
+      <div>Pass Bump: ${tel.passBump ? '✓' : '✗'}</div>
+      <div>Pass Trench: ${tel.passTrench ? '✓' : '✗'}</div>
+      <div>Ball Preference: ${tel.fetchBallPreference || '—'}</div>
+    </div>
+    <hr class="divider" />
+    <h3>End Game</h3>
+    <div class="grid-2 mt-1">
+      <div>Tower: ${end.towerStatus}</div>
+      <div>Climbing Time: ${end.climbingTime}s</div>
+      <div>Ranking Points: ${end.rankingPoint}</div>
+      <div>Coop Point: ${end.coopPoint ? '✓' : '✗'}</div>
+      <div>Auto Move: ${end.autonomousMove ? '✓' : '✗'}</div>
+      <div>Teleop Move: ${end.teleopMove ? '✓' : '✗'}</div>
+    </div>
+    ${end.comments ? `<hr class="divider"/><p><strong>Comments:</strong> ${end.comments}</p>` : ''}
+    <hr class="divider" />
+    <p class="text-muted">Saved: ${r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'}</p>
+  `;
+  document.getElementById('modalOverlay').style.display = 'block';
+}
+
+async function viewPitDetail(localId) {
+  const r = await PitRecords.get(localId);
+  if (!r) return;
+  const caps = r.capabilities || {};
+  document.getElementById('modalContent').innerHTML = `
+    <h2 style="margin-bottom:1rem;">Team ${r.teamNumber} — Pit Scouting</h2>
+    <div class="grid-2">
+      <div><strong>Chassis:</strong> ${r.chassisType || '—'}</div>
+      <div><strong>Auto Type:</strong> ${r.autoType || '—'}</div>
+      <div><strong>Tower L1:</strong> ${caps.towerL1 ? '✓' : '✗'}</div>
+      <div><strong>Tower L2:</strong> ${caps.towerL2 ? '✓' : '✗'}</div>
+      <div><strong>Tower L3:</strong> ${caps.towerL3 ? '✓' : '✗'}</div>
+      <div><strong>Fuel Storage:</strong> ${caps.fuelStorageAbility ?? '—'}</div>
+    </div>
+    ${r.comments ? `<hr class="divider"/><p><strong>Comments:</strong> ${r.comments}</p>` : ''}
+    ${(r.photos||[]).length ? `
+      <hr class="divider"/>
+      <h3>Photos</h3>
+      <div class="photo-grid mt-1">
+        ${r.photos.map((p, i) => `<div class="photo-thumb"><img src="${p.startsWith('data:') ? p : 'data:image/jpeg;base64,' + p}" alt="Photo ${i+1}" /></div>`).join('')}
+      </div>` : ''}
+    <hr class="divider" />
+    <p class="text-muted">Saved: ${r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'}</p>
+  `;
+  document.getElementById('modalOverlay').style.display = 'block';
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').style.display = 'none';
+}
+document.getElementById('modalOverlay').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+});
+
+/* ---- Delete ---- */
+async function deleteMatch(localId) {
+  if (!confirm('Delete this match record?')) return;
+  await API.deleteMatchRecord(localId);
+  showToast('Record deleted', 'default');
+  await loadAll();
+}
+
+async function deletePit(localId) {
+  if (!confirm('Delete this pit record?')) return;
+  await API.deletePitRecord(localId);
+  showToast('Pit record deleted', 'default');
+  await loadAll();
+}
+
+async function confirmDeleteAll(type) {
+  if (!confirm('Delete ALL local ' + type + ' records? This cannot be undone.')) return;
+  if (type === 'match') {
+    const all = await MatchRecords.getAll();
+    for (const r of all) await MatchRecords.delete(r.localId);
+  } else {
+    const all = await PitRecords.getAll();
+    for (const r of all) await PitRecords.delete(r.localId);
+  }
+  showToast('All ' + type + ' records deleted', 'warning');
+  await loadAll();
+}
+
+/* ---- Sync ---- */
+async function triggerSync() {
+  if (!Auth.isLoggedIn()) {
+    showToast('Please sign in to sync', 'error');
+    return;
+  }
+  if (!navigator.onLine) {
+    showToast('No internet connection', 'error');
+    return;
+  }
+  const btn = document.getElementById('syncBtn');
+  btn.disabled = true;
+  btn.textContent = 'Syncing…';
+  const prog = document.getElementById('syncProgress');
+  prog.classList.add('active');
+  document.getElementById('syncMsg').textContent = 'Syncing…';
+
+  const results = await SyncManager.syncAll();
+  prog.classList.remove('active');
+  btn.disabled = false;
+  btn.textContent = '⬆️ Sync Now';
+
+  if (results.offline)          showToast('No internet connection', 'error');
+  else if (results.unauthenticated) showToast('Not signed in', 'error');
+  else {
+    const { match, pit } = results;
+    showToast(`Synced: ${match.ok} match, ${pit.ok} pit  |  Failed: ${match.fail + pit.fail}`,
+      (match.fail + pit.fail) > 0 ? 'warning' : 'success');
+  }
+  await loadAll();
+}
+
+async function retrySingle(localId) {
+  if (!Auth.isLoggedIn() || !navigator.onLine) {
+    showToast('Requires internet + sign-in', 'error'); return;
+  }
+  try {
+    await API._pushMatchRecord(localId);
+    showToast('Synced!', 'success');
+  } catch (e) {
+    await MatchRecords.markFailed(localId, e.message);
+    showToast('Sync failed: ' + e.message, 'error');
+  }
+  await loadAll();
+}
+
+async function retryPitSingle(localId) {
+  if (!Auth.isLoggedIn() || !navigator.onLine) {
+    showToast('Requires internet + sign-in', 'error'); return;
+  }
+  try {
+    await API._pushPitRecord(localId);
+    showToast('Synced!', 'success');
+  } catch (e) {
+    await PitRecords.markFailed(localId, e.message);
+    showToast('Sync failed: ' + e.message, 'error');
+  }
+  await loadAll();
+}
+
+/* ---- Export JSON ---- */
+async function exportJSON() {
+  const data = {
+    exportedAt:    new Date().toISOString(),
+    matchRecords:  allMatchRecords,
+    pitRecords:    allPitRecords,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `scouting-export-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ---- Init ---- */
+SyncManager.start();
+SyncManager.onProgress((event, data) => {
+  if (event === 'matchSynced' || event === 'pitSynced') loadAll();
+});
+
+loadAll();
+</script>
+</body>
+</html>
