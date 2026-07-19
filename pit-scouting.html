@@ -103,7 +103,7 @@
   </form>
 
   <!-- Done screen -->
-  <div id="donScreen" class="card text-center hidden" style="padding:2rem;">
+  <div id="doneScreen" class="card text-center hidden" style="padding:2rem;">
     <div style="font-size:3rem;">✅</div>
     <h2 class="mt-2" id="doneTitle">Pit Record Saved!</h2>
     <p class="text-muted mt-1" id="doneMsg"></p>
@@ -124,6 +124,12 @@
 let photos  = [];   // base64 strings
 let events  = [];
 let teams   = [];
+
+// Photo compression settings
+const PHOTO_MAX_DIMENSION   = 600;   // max width/height in px
+const PHOTO_SCALE_FACTOR    = 0.8;   // additional scale after MAX_DIMENSION constraint
+const PHOTO_JPEG_QUALITY    = 0.4;   // JPEG compression quality (0–1)
+const PHOTO_MAX_UPLOAD_BYTES = 100000; // truncate base64 data at ~100KB per photo
 
 initOnlineIndicator(document.getElementById('onlineStatus'));
 SyncManager.start();
@@ -196,18 +202,18 @@ function compressImage(base64) {
     img.src = base64;
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      const MAX = 600;
       let w = img.width, h = img.height;
+      const MAX = PHOTO_MAX_DIMENSION;
       if (w > h ? w > MAX : h > MAX) {
         if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
         else       { w = Math.round(w * MAX / h); h = MAX; }
       }
-      canvas.width  = Math.round(w * 0.8);
-      canvas.height = Math.round(h * 0.8);
+      canvas.width  = Math.round(w * PHOTO_SCALE_FACTOR);
+      canvas.height = Math.round(h * PHOTO_SCALE_FACTOR);
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL('image/jpeg', 0.4));
+      resolve(canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY));
     };
     img.onerror = () => resolve(base64);
   });
@@ -269,13 +275,13 @@ async function handleSubmit(e) {
       fuelStorageAbility: parseInt(document.getElementById('fuelStorageAbility').value || '0'),
     },
     comments: document.getElementById('comments').value.trim(),
-    photos: photos.map(p => (p.split(',')[1] || '').substring(0, 100000)),
+    photos: photos.map(p => (p.split(',')[1] || '').substring(0, PHOTO_MAX_UPLOAD_BYTES)),
   };
 
   try {
     const result = await API.savePitRecord(record);
     document.getElementById('pitForm').classList.add('hidden');
-    document.getElementById('donScreen').classList.remove('hidden');
+    document.getElementById('doneScreen').classList.remove('hidden');
     document.getElementById('doneTitle').textContent = result.synced ? '✅ Synced!' : '💾 Saved Offline!';
     document.getElementById('doneMsg').textContent   = result.synced
       ? 'Pit record sent to server.'
@@ -296,7 +302,7 @@ function resetForm() {
 
 function resetAndScoutAnother() {
   document.getElementById('pitForm').classList.remove('hidden');
-  document.getElementById('donScreen').classList.add('hidden');
+  document.getElementById('doneScreen').classList.add('hidden');
   resetForm();
 }
 
