@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Match Scouting — 2026</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .step-nav { display: flex; justify-content: space-between; gap: .75rem; margin-top: 1.5rem; }
+    .counter-row { display: flex; align-items: center; justify-content: space-between; padding: .5rem 0; }
+    .counter-row label { font-weight: 600; }
+    .big-counter { font-size: 2.5rem; font-weight: 800; min-width: 3rem; text-align: center; color: var(--primary); }
+    .counter-btns { display: flex; gap: .5rem; align-items: center; }
+    .counter-btns button {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 2px solid var(--border); font-size: 1.4rem;
+      cursor: pointer; background: var(--bg); color: var(--text);
+      transition: background .12s; display: flex; align-items: center; justify-content: center;
+    }
+    .counter-btns button:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="index.html">⚙️ Scout 2026</a>
+  <div class="navbar-links">
+    <span id="onlineStatus" class="status-badge status-offline">Offline</span>
+    <a href="dashboard.html">Dashboard</a>
+  </div>
+</nav>
+
+<div class="page">
+  <div class="page-header">
+    <h1>Match Scouting</h1>
+    <div class="accent-line"></div>
+  </div>
+
+  <!-- Step indicators -->
+  <div class="steps" id="stepDots"></div>
+  <div id="stepLabel" class="text-center text-muted mb-2" style="font-size:.9rem;"></div>
+
+  <!-- ==================== STEP 1: Match Info ==================== -->
+  <div class="step-section" id="step1">
+    <div class="card">
+      <div class="card-title">Event &amp; Match Info</div>
+      <div class="form-group">
+        <label>Event</label>
+        <select id="eventSelect" class="form-control" onchange="onEventChange()">
+          <option value="">Loading events…</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Match Type</label>
+        <select id="matchType" class="form-control" onchange="onMatchTypeChange()">
+          <option value="">Select match type</option>
+          <option value="Qualification">Qualification</option>
+          <option value="Practice">Practice</option>
+          <option value="Match">Match</option>
+          <option value="Final">Final</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Match Number</label>
+        <div id="matchNumberWrap">
+          <input id="matchNumber" type="number" class="form-control" placeholder="Enter match number" min="1" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Team Number</label>
+        <div id="teamNumberWrap">
+          <input id="teamNumber" type="number" class="form-control" placeholder="Enter team number" min="1" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Alliance</label>
+        <div class="alliance-picker">
+          <button type="button" class="alliance-btn red" id="allianceRed"  onclick="selectAlliance('Red')">🔴 Red</button>
+          <button type="button" class="alliance-btn blue" id="allianceBlue" onclick="selectAlliance('Blue')">🔵 Blue</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Scouter Name (optional)</label>
+        <input id="scouterName" type="text" class="form-control" placeholder="Your name" />
+      </div>
+    </div>
+
+    <!-- Absent / skip shortcut -->
+    <div class="card mt-2">
+      <div class="card-title">Quick Actions</div>
+      <button class="btn btn-danger btn-block" onclick="submitAbsent()">⚠️ Team Absent — Submit &amp; End</button>
+    </div>
+
+    <div class="step-nav">
+      <a href="index.html" class="btn btn-flat">← Back</a>
+      <button class="btn btn-primary" onclick="nextStep()">Next →</button>
+    </div>
+  </div>
+
+  <!-- ==================== STEP 2: Autonomous ==================== -->
+  <div class="step-section" id="step2">
+    <div class="card">
+      <div class="card-title">Autonomous</div>
+
+      <div class="form-group">
+        <label>Shooter Type</label>
+        <select id="autoShooterType" class="form-control">
+          <option value="">Not selected</option>
+          <option value="turret">Turret (炮塔)</option>
+          <option value="non-turret">Non-Turret (非炮塔)</option>
+          <option value="no-turret">No Turret (无炮塔)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Shots Taken (出球数)</label>
+        <div class="counter-row">
+          <div class="counter-btns">
+            <button onclick="adjustCounter('autoShotsTaken', -1)">−</button>
+            <span class="big-counter" id="autoShotsTakenDisplay">0</span>
+            <button onclick="adjustCounter('autoShotsTaken', 1)">+</button>
+          </div>
+          <input type="number" id="autoShotsTaken" class="form-control" style="width:80px;text-align:center;" value="0" min="0" oninput="syncDisplay('autoShotsTaken')" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Shot Volumes — comma-separated (进球数，逗号分隔)</label>
+        <input id="autoShotVolumes" type="text" class="form-control" placeholder="e.g. 1,2,1,3" />
+      </div>
+
+      <div class="form-group">
+        <label>Fuel Count (Auto)</label>
+        <div class="counter-row">
+          <div class="counter-btns">
+            <button onclick="adjustCounter('autoFuelCount', -1)">−</button>
+            <span class="big-counter" id="autoFuelCountDisplay">0</span>
+            <button onclick="adjustCounter('autoFuelCount', 1)">+</button>
+          </div>
+          <input type="number" id="autoFuelCount" class="form-control" style="width:80px;text-align:center;" value="0" min="0" oninput="syncDisplay('autoFuelCount')" />
+        </div>
+      </div>
+
+      <label class="check-group">
+        <input type="checkbox" id="autoLeftStartingZone" />
+        <span>Left Starting Zone</span>
+      </label>
+
+      <label class="check-group">
+        <input type="checkbox" id="autoIsTowerSuccess" />
+        <span>Tower Success (Auto)</span>
+      </label>
+    </div>
+
+    <div class="step-nav">
+      <button class="btn btn-flat" onclick="prevStep()">← Back</button>
+      <button class="btn btn-warning" onclick="noDataThisStep('autonomous')">本页无数据</button>
+      <button class="btn btn-primary" onclick="nextStep()">Next →</button>
+    </div>
+  </div>
+
+  <!-- ==================== STEP 3: Teleop ==================== -->
+  <div class="step-section" id="step3">
+    <div class="card">
+      <div class="card-title">Teleop</div>
+
+      <div class="form-group">
+        <label>Shots Taken (出球数)</label>
+        <div class="counter-row">
+          <div class="counter-btns">
+            <button onclick="adjustCounter('teleopShotsTaken', -1)">−</button>
+            <span class="big-counter" id="teleopShotsTakenDisplay">0</span>
+            <button onclick="adjustCounter('teleopShotsTaken', 1)">+</button>
+          </div>
+          <input type="number" id="teleopShotsTaken" class="form-control" style="width:80px;text-align:center;" value="0" min="0" oninput="syncDisplay('teleopShotsTaken')" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Fuel Count (Teleop)</label>
+        <div class="counter-row">
+          <div class="counter-btns">
+            <button onclick="adjustCounter('teleopFuelCount', -1)">−</button>
+            <span class="big-counter" id="teleopFuelCountDisplay">0</span>
+            <button onclick="adjustCounter('teleopFuelCount', 1)">+</button>
+          </div>
+          <input type="number" id="teleopFuelCount" class="form-control" style="width:80px;text-align:center;" value="0" min="0" oninput="syncDisplay('teleopFuelCount')" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Human Fuel Count</label>
+        <div class="counter-row">
+          <div class="counter-btns">
+            <button onclick="adjustCounter('teleopHumanFuelCount', -1)">−</button>
+            <span class="big-counter" id="teleopHumanFuelCountDisplay">0</span>
+            <button onclick="adjustCounter('teleopHumanFuelCount', 1)">+</button>
+          </div>
+          <input type="number" id="teleopHumanFuelCount" class="form-control" style="width:80px;text-align:center;" value="0" min="0" oninput="syncDisplay('teleopHumanFuelCount')" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Fetch Ball Preference</label>
+        <select id="fetchBallPreference" class="form-control">
+          <option value="">Not selected</option>
+          <option value="Depot">Depot</option>
+          <option value="Outpost Chute">Outpost Chute</option>
+          <option value="Neutral Zone">Neutral Zone</option>
+        </select>
+      </div>
+
+      <label class="check-group mt-1">
+        <input type="checkbox" id="teleopPassBump" />
+        <span>Pass Bump</span>
+      </label>
+      <label class="check-group">
+        <input type="checkbox" id="teleopPassTrench" />
+        <span>Pass Trench</span>
+      </label>
+    </div>
+
+    <div class="step-nav">
+      <button class="btn btn-flat" onclick="prevStep()">← Back</button>
+      <button class="btn btn-warning" onclick="noDataThisStep('teleop')">本页无数据</button>
+      <button class="btn btn-primary" onclick="nextStep()">Next →</button>
+    </div>
+  </div>
+
+  <!-- ==================== STEP 4: End Game ==================== -->
+  <div class="step-section" id="step4">
+    <div class="card">
+      <div class="card-title">End Game &amp; After Game</div>
+
+      <div class="form-group">
+        <label>Tower Status</label>
+        <select id="towerStatus" class="form-control">
+          <option value="None">No Tower</option>
+          <option value="L1">Tower L1 (10 pts)</option>
+          <option value="L2">Tower L2 (20 pts)</option>
+          <option value="L3">Tower L3 (30 pts)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Climbing Time (seconds)</label>
+        <input id="climbingTime" type="number" class="form-control" placeholder="0" min="0" />
+      </div>
+
+      <div class="form-group">
+        <label>Ranking Points</label>
+        <input id="rankingPoint" type="number" class="form-control" placeholder="0" min="0" max="6" />
+      </div>
+
+      <label class="check-group mt-1">
+        <input type="checkbox" id="coopPoint" />
+        <span>Earned Cooperation Point</span>
+      </label>
+      <label class="check-group">
+        <input type="checkbox" id="autonomousMove" />
+        <span>Robot moved during autonomous</span>
+      </label>
+      <label class="check-group">
+        <input type="checkbox" id="teleopMove" />
+        <span>Robot moved during teleop</span>
+      </label>
+
+      <div class="form-group mt-2">
+        <label>Additional Comments</label>
+        <textarea id="endComments" class="form-control" placeholder="Any additional observations…"></textarea>
+      </div>
+    </div>
+
+    <div class="step-nav">
+      <button class="btn btn-flat" onclick="prevStep()">← Back</button>
+      <button class="btn btn-warning" onclick="noDataThisStep('endGame')">本页无数据</button>
+      <button class="btn btn-primary" onclick="submitRecord()">✅ Submit</button>
+    </div>
+  </div>
+
+  <!-- ==================== DONE ==================== -->
+  <div class="step-section" id="stepDone">
+    <div class="card text-center" style="padding:2rem;">
+      <div style="font-size:3rem;">✅</div>
+      <h2 class="mt-2" id="doneTitle">Record Saved!</h2>
+      <p class="text-muted mt-1" id="doneMessage"></p>
+      <div class="flex-row wrap mt-3" style="justify-content:center;">
+        <button class="btn btn-primary" onclick="resetForm()">Scout Another Match</button>
+        <a href="dashboard.html" class="btn btn-flat">View Dashboard</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="js/db.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sync.js"></script>
+<script>
+/* =====================================================
+   State
+   ===================================================== */
+const STEPS = ['step1', 'step2', 'step3', 'step4', 'stepDone'];
+const STEP_LABELS = ['Match Info', 'Autonomous', 'Teleop', 'End Game', 'Done'];
+let currentStep = 0;
+
+let state = {
+  // Step 1
+  eventId: '', eventMatchId: '',
+  matchType: '', matchNumber: 0, teamNumber: 0, alliance: '', scouter: '',
+  // Step 2 – autonomous
+  autonomous: {
+    autoStart: 0, leftStartingZone: false, fuelCount: 0, isTowerSuccess: false,
+    shooterType: '', shotsTaken: 0, shotVolumes: '', subjectiveAccuracy: null,
+  },
+  // Step 3 – teleop
+  teleop: {
+    fuelCount: 0, humanFuelCount: 0, passBump: false, passTrench: false,
+    fetchBallPreference: '', shotsTaken: 0, shotVolumes: '', subjectiveAccuracy: null,
+  },
+  // Step 4 – end game
+  endAndAfterGame: {
+    towerStatus: 'None', comments: '', climbingTime: 0, rankingPoint: 0,
+    coopPoint: false, autonomousMove: false, teleopMove: false,
+  },
+};
+
+let events = [];
+let eventMatches = [];
+let eventTeams = [];
+
+/* =====================================================
+   Step navigation
+   ===================================================== */
+function renderStepDots() {
+  const container = document.getElementById('stepDots');
+  container.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'step-dot' + (i < currentStep ? ' done' : i === currentStep ? ' active' : '');
+    container.appendChild(d);
+  }
+  document.getElementById('stepLabel').textContent = STEP_LABELS[currentStep] || '';
+}
+
+function showStep(idx) {
+  STEPS.forEach((id, i) => {
+    const el = document.getElementById(id);
+    el.classList.toggle('active', i === idx);
+  });
+  currentStep = idx;
+  renderStepDots();
+  window.scrollTo(0, 0);
+}
+
+function prevStep() { if (currentStep > 0) showStep(currentStep - 1); }
+
+function nextStep() {
+  if (currentStep === 0 && !validateStep1()) return;
+  showStep(currentStep + 1);
+}
+
+/* =====================================================
+   Validation
+   ===================================================== */
+function validateStep1() {
+  const matchType   = document.getElementById('matchType').value;
+  const matchNumber = parseInt(document.getElementById('matchNumber').value || '0');
+  const teamNumber  = parseInt(document.getElementById('teamNumber').value || '0');
+  const alliance    = state.alliance;
+  if (!matchType)   { showToast('Please select a match type', 'error'); return false; }
+  if (!matchNumber) { showToast('Please enter a match number', 'error'); return false; }
+  if (!teamNumber)  { showToast('Please enter a team number', 'error'); return false; }
+  if (!alliance)    { showToast('Please select an alliance', 'error'); return false; }
+  return true;
+}
+
+/* =====================================================
+   Alliance picker
+   ===================================================== */
+function selectAlliance(color) {
+  state.alliance = color;
+  document.getElementById('allianceRed').classList.toggle('selected', color === 'Red');
+  document.getElementById('allianceBlue').classList.toggle('selected', color === 'Blue');
+}
+
+/* =====================================================
+   Counter helpers
+   ===================================================== */
+function adjustCounter(id, delta) {
+  const el = document.getElementById(id);
+  const newVal = Math.max(0, (parseInt(el.value) || 0) + delta);
+  el.value = newVal;
+  syncDisplay(id);
+}
+
+function syncDisplay(id) {
+  const el = document.getElementById(id);
+  const display = document.getElementById(id + 'Display');
+  if (display) display.textContent = el.value || 0;
+}
+
+/* =====================================================
+   No-data shortcuts
+   ===================================================== */
+function noDataThisStep(section) {
+  if (section === 'autonomous') {
+    Object.assign(state.autonomous, {
+      autoStart: 0, leftStartingZone: false, fuelCount: 0, isTowerSuccess: false,
+      shooterType: '', shotsTaken: 0, shotVolumes: '', subjectiveAccuracy: 0,
+    });
+    showToast('Autonomous: no data set', 'warning');
+  } else if (section === 'teleop') {
+    Object.assign(state.teleop, {
+      fuelCount: 0, humanFuelCount: 0, passBump: false, passTrench: false,
+      fetchBallPreference: undefined, shotsTaken: 0, shotVolumes: '', subjectiveAccuracy: 0,
+    });
+    showToast('Teleop: no data set', 'warning');
+  } else if (section === 'endGame') {
+    Object.assign(state.endAndAfterGame, {
+      towerStatus: 'None', comments: 'No Data', climbingTime: 0,
+      rankingPoint: 0, coopPoint: false, autonomousMove: false, teleopMove: false,
+    });
+    showToast('End game: no data set', 'warning');
+  }
+}
+
+/* =====================================================
+   Events & matches loading
+   ===================================================== */
+async function loadEvents() {
+  const sel = document.getElementById('eventSelect');
+  try {
+    events = await API.getEvents();
+    sel.innerHTML = '<option value="">Select an event</option>';
+    events.forEach(ev => {
+      const opt = document.createElement('option');
+      opt.value = ev.id;
+      opt.textContent = ev.name + (ev.tbaEventKey ? ' (' + ev.tbaEventKey + ')' : '');
+      sel.appendChild(opt);
+    });
+  } catch (e) {
+    sel.innerHTML = '<option value="">No events (offline)</option>';
+  }
+}
+
+async function onEventChange() {
+  const eventId = document.getElementById('eventSelect').value;
+  state.eventId = eventId;
+  state.eventMatchId = '';
+
+  if (!eventId) { eventMatches = []; eventTeams = []; return; }
+
+  // Refresh match & team dropdowns
+  [eventMatches, eventTeams] = await Promise.all([
+    API.getEventMatches(eventId),
+    API.getEventTeams(eventId),
+  ]);
+
+  // Update match number input to a dropdown if TBA event with matches
+  rebuildMatchDropdowns();
+}
+
+function onMatchTypeChange() {
+  rebuildMatchDropdowns();
+}
+
+function rebuildMatchDropdowns() {
+  const matchType  = document.getElementById('matchType').value;
+  const numWrap    = document.getElementById('matchNumberWrap');
+  const teamWrap   = document.getElementById('teamNumberWrap');
+  const currentEvent = events.find(e => e.id === state.eventId);
+  const isTBA      = currentEvent && currentEvent.sourceType === 'TBA';
+  const isQualOrFinal = matchType === 'Qualification' || matchType === 'Final';
+
+  // Match number: show dropdown for TBA + qual/final
+  if (isTBA && eventMatches.length && isQualOrFinal) {
+    const filtered = eventMatches.filter(m => {
+      const cl = (m.compLevel || '').toLowerCase();
+      if (matchType === 'Qualification') return cl === 'qualification' || cl === 'qm';
+      if (matchType === 'Final')         return cl === 'final' || cl === 'f';
+      return true;
+    });
+    numWrap.innerHTML = '<select id="matchNumber" class="form-control" onchange="onMatchSelected()">' +
+      '<option value="">Select match</option>' +
+      filtered.map(m => `<option value="${m.matchNumber}" data-id="${m.id}">${m.displayName || 'Match ' + m.matchNumber}</option>`).join('') +
+      '</select>';
+  } else {
+    numWrap.innerHTML = '<input id="matchNumber" type="number" class="form-control" placeholder="Enter match number" min="1" />';
+  }
+
+  // Team number: show dropdown for TBA qual/final (from match alliances)
+  if (isTBA && state.eventMatchId && isQualOrFinal) {
+    const match = eventMatches.find(m => m.id === state.eventMatchId);
+    if (match && match.tbaMatch) {
+      const allTeams = [
+        ...(match.tbaMatch.redAlliance || []),
+        ...(match.tbaMatch.blueAlliance || []),
+      ];
+      teamWrap.innerHTML = '<select id="teamNumber" class="form-control" onchange="onTeamSelected(this)">' +
+        '<option value="">Select team</option>' +
+        allTeams.map(t => `<option value="${t}">Team ${t}</option>`).join('') +
+        '</select>';
+      return;
+    }
+  }
+
+  if (isTBA && eventTeams.length) {
+    teamWrap.innerHTML = '<select id="teamNumber" class="form-control">' +
+      '<option value="">Select team</option>' +
+      eventTeams.map(t => `<option value="${t.teamNumber}">Team ${t.teamNumber}</option>`).join('') +
+      '</select>';
+  } else {
+    teamWrap.innerHTML = '<input id="teamNumber" type="number" class="form-control" placeholder="Enter team number" min="1" />';
+  }
+}
+
+function onMatchSelected() {
+  const sel = document.getElementById('matchNumber');
+  const chosen = sel.options[sel.selectedIndex];
+  state.eventMatchId = chosen ? chosen.getAttribute('data-id') : '';
+  // Auto-fill alliance
+  if (state.eventMatchId) {
+    const match = eventMatches.find(m => m.id === state.eventMatchId);
+    if (match && match.tbaMatch) {
+      rebuildMatchDropdowns();
+    }
+  }
+}
+
+function onTeamSelected(sel) {
+  const teamNumber = parseInt(sel.value) || 0;
+  const match = eventMatches.find(m => m.id === state.eventMatchId);
+  if (match && match.tbaMatch) {
+    const red  = match.tbaMatch.redAlliance || [];
+    const blue = match.tbaMatch.blueAlliance || [];
+    if (red.includes(teamNumber))  selectAlliance('Red');
+    if (blue.includes(teamNumber)) selectAlliance('Blue');
+  }
+}
+
+/* =====================================================
+   Submit absent
+   ===================================================== */
+async function submitAbsent() {
+  if (!validateStep1()) return;
+  const comment = prompt('Why absent? (optional)') || 'Absent';
+  const record = buildRecord();
+  record.endAndAfterGame.comments = comment;
+  record.endAndAfterGame.towerStatus = 'None';
+  await doSave(record);
+}
+
+/* =====================================================
+   Build & submit record
+   ===================================================== */
+function readStep1() {
+  state.eventId      = document.getElementById('eventSelect').value;
+  state.matchType    = document.getElementById('matchType').value;
+  state.matchNumber  = parseInt(document.getElementById('matchNumber').value || '0');
+  state.teamNumber   = parseInt(document.getElementById('teamNumber').value || '0');
+  state.scouter      = document.getElementById('scouterName').value.trim();
+}
+
+function readStep2() {
+  state.autonomous = {
+    autoStart:         0,
+    leftStartingZone:  document.getElementById('autoLeftStartingZone').checked,
+    fuelCount:         parseInt(document.getElementById('autoFuelCount').value || '0'),
+    isTowerSuccess:    document.getElementById('autoIsTowerSuccess').checked,
+    shooterType:       document.getElementById('autoShooterType').value,
+    shotsTaken:        parseInt(document.getElementById('autoShotsTaken').value || '0'),
+    shotVolumes:       document.getElementById('autoShotVolumes').value.trim(),
+    subjectiveAccuracy: null,
+  };
+}
+
+function readStep3() {
+  const fbp = document.getElementById('fetchBallPreference').value;
+  state.teleop = {
+    fuelCount:          parseInt(document.getElementById('teleopFuelCount').value || '0'),
+    humanFuelCount:     parseInt(document.getElementById('teleopHumanFuelCount').value || '0'),
+    passBump:           document.getElementById('teleopPassBump').checked,
+    passTrench:         document.getElementById('teleopPassTrench').checked,
+    fetchBallPreference: fbp || undefined,
+    shotsTaken:         parseInt(document.getElementById('teleopShotsTaken').value || '0'),
+    shotVolumes:        '',
+    subjectiveAccuracy: null,
+  };
+}
+
+function readStep4() {
+  state.endAndAfterGame = {
+    towerStatus:   document.getElementById('towerStatus').value,
+    comments:      document.getElementById('endComments').value.trim(),
+    climbingTime:  parseFloat(document.getElementById('climbingTime').value || '0'),
+    rankingPoint:  parseInt(document.getElementById('rankingPoint').value || '0'),
+    coopPoint:     document.getElementById('coopPoint').checked,
+    autonomousMove: document.getElementById('autonomousMove').checked,
+    teleopMove:    document.getElementById('teleopMove').checked,
+  };
+}
+
+function buildRecord() {
+  readStep1(); readStep2(); readStep3(); readStep4();
+  return {
+    scoutEventId:   state.eventId,
+    eventMatchId:   state.eventMatchId || undefined,
+    matchType:      state.matchType,
+    matchNumber:    state.matchNumber,
+    alliance:       state.alliance,
+    teamNumber:     state.teamNumber,
+    scouter:        state.scouter,
+    autonomous:     { ...state.autonomous },
+    teleop:         { ...state.teleop },
+    endAndAfterGame: { ...state.endAndAfterGame },
+  };
+}
+
+async function submitRecord() {
+  readStep4();
+  if (!state.endAndAfterGame.comments && !state.endAndAfterGame.towerStatus) {
+    noDataThisStep('endGame');
+  }
+  const record = buildRecord();
+  await doSave(record);
+}
+
+async function doSave(record) {
+  try {
+    const result = await API.saveMatchRecord(record);
+    const msg = result.synced
+      ? 'Record saved and synced to server ✓'
+      : 'Record saved offline — will sync when online';
+    document.getElementById('doneTitle').textContent   = result.synced ? '✅ Synced!' : '💾 Saved Offline!';
+    document.getElementById('doneMessage').textContent = msg;
+    showStep(4); // done screen
+  } catch (e) {
+    showToast('Error saving record: ' + e.message, 'error');
+  }
+}
+
+/* =====================================================
+   Reset
+   ===================================================== */
+function resetForm() {
+  state = {
+    eventId: '', eventMatchId: '',
+    matchType: '', matchNumber: 0, teamNumber: 0, alliance: '', scouter: '',
+    autonomous: { autoStart:0, leftStartingZone:false, fuelCount:0, isTowerSuccess:false, shooterType:'', shotsTaken:0, shotVolumes:'', subjectiveAccuracy:null },
+    teleop:     { fuelCount:0, humanFuelCount:0, passBump:false, passTrench:false, fetchBallPreference:'', shotsTaken:0, shotVolumes:'', subjectiveAccuracy:null },
+    endAndAfterGame: { towerStatus:'None', comments:'', climbingTime:0, rankingPoint:0, coopPoint:false, autonomousMove:false, teleopMove:false },
+  };
+  // Reset UI
+  document.getElementById('matchType').value = '';
+  document.getElementById('matchNumber') && (document.getElementById('matchNumber').value = '');
+  document.getElementById('teamNumber')  && (document.getElementById('teamNumber').value  = '');
+  document.getElementById('scouterName').value = '';
+  selectAlliance('');
+  document.getElementById('allianceRed').classList.remove('selected');
+  document.getElementById('allianceBlue').classList.remove('selected');
+  ['autoFuelCount','autoShotsTaken','teleopFuelCount','teleopHumanFuelCount','teleopShotsTaken']
+    .forEach(id => { const el = document.getElementById(id); if (el) { el.value = 0; syncDisplay(id); } });
+  ['autoLeftStartingZone','autoIsTowerSuccess','teleopPassBump','teleopPassTrench','coopPoint','autonomousMove','teleopMove']
+    .forEach(id => { const el = document.getElementById(id); if (el) el.checked = false; });
+  document.getElementById('autoShotVolumes').value = '';
+  document.getElementById('autoShooterType').value = '';
+  document.getElementById('fetchBallPreference').value = '';
+  document.getElementById('towerStatus').value = 'None';
+  document.getElementById('climbingTime').value = '';
+  document.getElementById('rankingPoint').value = '';
+  document.getElementById('endComments').value  = '';
+  showStep(0);
+}
+
+/* =====================================================
+   Init
+   ===================================================== */
+initOnlineIndicator(document.getElementById('onlineStatus'));
+SyncManager.start();
+showStep(0);
+loadEvents();
+</script>
+</body>
+</html>

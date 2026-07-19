@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — 2026 Scouting</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="navbar-brand" href="index.html">⚙️ Scout 2026</a>
+  <div class="navbar-links">
+    <span id="onlineStatus" class="status-badge status-offline">Offline</span>
+    <a href="index.html">Home</a>
+  </div>
+</nav>
+
+<div class="page" style="max-width:560px;">
+  <div class="page-header">
+    <h1>Settings</h1>
+    <div class="accent-line"></div>
+  </div>
+
+  <!-- Server URL -->
+  <div class="card mb-2">
+    <div class="card-title">Server Configuration</div>
+    <div class="form-group">
+      <label>Server URL</label>
+      <input id="serverUrl" type="url" class="form-control" placeholder="http://localhost:3000" />
+      <p class="text-muted mt-1" style="font-size:.8rem;">The base URL of the NestJS backend (no trailing slash)</p>
+    </div>
+    <div class="flex-row">
+      <button class="btn btn-primary" onclick="saveServerUrl()">Save URL</button>
+      <button class="btn btn-flat" onclick="testConnection()">Test Connection</button>
+    </div>
+    <div id="testResult" class="mt-2 hidden text-muted" style="font-size:.88rem;"></div>
+  </div>
+
+  <!-- Auth -->
+  <div class="card mb-2">
+    <div class="card-title">Account</div>
+    <div id="accountInfo"></div>
+  </div>
+
+  <!-- Storage info -->
+  <div class="card mb-2">
+    <div class="card-title">Local Storage</div>
+    <div id="storageInfo" class="text-muted" style="font-size:.88rem;">Loading…</div>
+    <div class="flex-row mt-2">
+      <button class="btn btn-danger btn-sm" onclick="clearAllData()">⚠️ Clear All Local Data</button>
+    </div>
+  </div>
+
+  <!-- Import JSON -->
+  <div class="card mb-2">
+    <div class="card-title">Import from JSON</div>
+    <p class="text-muted mb-2" style="font-size:.85rem;">Load a previously exported JSON file to restore records.</p>
+    <input type="file" id="importFile" accept=".json" class="form-control" />
+    <button class="btn btn-primary mt-2" onclick="importJSON()">Import</button>
+  </div>
+
+</div>
+
+<div id="toast-container"></div>
+
+<script src="js/db.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sync.js"></script>
+<script>
+initOnlineIndicator(document.getElementById('onlineStatus'));
+
+/* ---- Server URL ---- */
+document.getElementById('serverUrl').value = localStorage.getItem('serverUrl') || 'http://localhost:3000';
+
+function saveServerUrl() {
+  const url = document.getElementById('serverUrl').value.trim().replace(/\/$/, '');
+  localStorage.setItem('serverUrl', url);
+  showToast('Server URL saved', 'success');
+}
+
+async function testConnection() {
+  const result = document.getElementById('testResult');
+  result.classList.remove('hidden');
+  result.textContent = 'Testing…';
+  try {
+    const url = document.getElementById('serverUrl').value.trim().replace(/\/$/, '');
+    const res = await fetch(url + '/health', { signal: AbortSignal.timeout(5000) });
+    result.textContent = '✅ Connected — status ' + res.status;
+    result.style.color = 'var(--green)';
+  } catch (e) {
+    // Try root path
+    try {
+      const url = document.getElementById('serverUrl').value.trim().replace(/\/$/, '');
+      const res2 = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      result.textContent = '✅ Server reachable — status ' + res2.status;
+      result.style.color = 'var(--green)';
+    } catch (e2) {
+      result.textContent = '❌ Cannot reach server: ' + e.message;
+      result.style.color = 'var(--red)';
+    }
+  }
+}
+
+/* ---- HTML escape helper ---- */
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/* ---- Account ---- */
+function renderAccount() {
+  const container = document.getElementById('accountInfo');
+  const user = Auth.getUser();
+  if (user && Auth.isLoggedIn()) {
+    const safeUsername = escapeHTML(user.username || '');
+    const safeRole     = escapeHTML(user.role || 'user');
+    container.innerHTML =
+      '<div class="flex-row mb-2">' +
+        '<div>' +
+          '<strong>' + safeUsername + '</strong><br/>' +
+          '<span class="text-muted" style="font-size:.82rem;">Role: ' + safeRole + '</span>' +
+        '</div>' +
+        '<span class="spacer"></span>' +
+        '<button class="btn btn-flat btn-sm" onclick="doLogout()">Sign Out</button>' +
+      '</div>';
+  } else {
+    container.innerHTML =
+      '<p class="text-muted mb-2">Not signed in. Sign in to enable server sync.</p>' +
+      '<a href="login.html" class="btn btn-primary btn-sm">Sign In</a>';
+  }
+}
+
+function doLogout() {
+  Auth.logout();
+  renderAccount();
+  showToast('Signed out', 'default');
+}
+
+/* ---- Storage info ---- */
+async function renderStorageInfo() {
+  const [matchAll, pitAll] = await Promise.all([MatchRecords.getAll(), PitRecords.getAll()]);
+  document.getElementById('storageInfo').innerHTML = `
+    <ul style="list-style:none;padding:0;">
+      <li>Match records: <strong>${matchAll.length}</strong> (${matchAll.filter(r=>r.status==='pending').length} pending)</li>
+      <li>Pit records: <strong>${pitAll.length}</strong> (${pitAll.filter(r=>r.status==='pending').length} pending)</li>
+    </ul>
+  `;
+}
+
+async function clearAllData() {
+  if (!confirm('Are you sure? This will delete ALL locally stored scouting data. This cannot be undone.')) return;
+  const [matchAll, pitAll] = await Promise.all([MatchRecords.getAll(), PitRecords.getAll()]);
+  for (const r of matchAll) await MatchRecords.delete(r.localId);
+  for (const r of pitAll)   await PitRecords.delete(r.localId);
+  await Cache.delete('events');
+  showToast('All local data cleared', 'warning');
+  renderStorageInfo();
+}
+
+/* ---- Import JSON ---- */
+async function importJSON() {
+  const file = document.getElementById('importFile').files[0];
+  if (!file) { showToast('Please select a JSON file', 'error'); return; }
+  const text = await file.text();
+  let data;
+  try { data = JSON.parse(text); } catch { showToast('Invalid JSON file', 'error'); return; }
+
+  let mCount = 0, pCount = 0;
+  for (const r of (data.matchRecords || [])) {
+    r.localId = r.localId || MatchRecords.generateId();
+    r.status  = r.status || 'pending';
+    await MatchRecords.save(r);
+    mCount++;
+  }
+  for (const r of (data.pitRecords || [])) {
+    r.localId = r.localId || PitRecords.generateId();
+    r.status  = r.status || 'pending';
+    await PitRecords.save(r);
+    pCount++;
+  }
+  showToast(`Imported ${mCount} match + ${pCount} pit records`, 'success');
+  renderStorageInfo();
+}
+
+renderAccount();
+renderStorageInfo();
+</script>
+</body>
+</html>
